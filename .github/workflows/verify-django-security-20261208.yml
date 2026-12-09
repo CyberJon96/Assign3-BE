@@ -25,3 +25,29 @@ jobs:
           export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
           python manage.py check
           python manage.py test --noinput
+      - name: Exercise supported Django application paths
+        run: |
+          export DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          python manage.py shell <<'PY'
+          import django
+          from django.test import Client, override_settings
+          from django.urls import reverse
+          from importlib.metadata import version
+          from django.contrib.auth import get_user_model
+          from rest_framework_simplejwt.tokens import AccessToken
+          
+          assert django.get_version() == "5.2.20"
+          assert version("sqlparse") == "0.6.1"
+          with override_settings(ALLOWED_HOSTS=["testserver"]):
+              assert Client().get(reverse("admin:login")).status_code == 200
+          user = get_user_model()(pk=1)
+          parsed = AccessToken(str(AccessToken.for_user(user)))
+          assert str(parsed["user_id"]) == "1"
+          PY
+      - name: Audit the exact resolved Python packages
+        if: always()
+        run: |
+          python -m pip freeze --all --exclude pip --exclude wheel > "$RUNNER_TEMP/resolved-requirements.txt"
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --disable-pip-version-check 'pip-audit==2.10.1'
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" -r "$RUNNER_TEMP/resolved-requirements.txt" --disable-pip --no-deps
