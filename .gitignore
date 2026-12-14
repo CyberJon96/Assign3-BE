@@ -16,9 +16,4 @@ __pycache__/
 local_settings.py
 db.sqlite3
 media
-# Ignore Django Migrations in Development if you are working on
-team
-# Only for Development only
-**/migrations/**
-# !**/migrations
-!**/migrations/__init__.py
+# Commit Django migrations so a fresh database has the reviewed schema.

@@ -9,14 +9,25 @@ class CustomerSerializer(serializers.ModelSerializer):
         model = Customer
         fields = ('pk', 'agent', 'name', 'address', 'cust_number', 'city', 'state',
                   'zipcode', 'email', 'cell_phone')
+        read_only_fields = ('agent',)
 
-class InvestmentSerializer(serializers.ModelSerializer):
+
+class OwnedCustomerSerializer(serializers.ModelSerializer):
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get('request')
+        if request and not request.user.is_superuser:
+            fields['customer'].queryset = Customer.objects.filter(agent=request.user)
+        return fields
+
+
+class InvestmentSerializer(OwnedCustomerSerializer):
     class Meta:
         model = Investment
         fields = ('pk', 'customer','cust_number', 'category', 'description', 'acquired_value',
                   'acquired_date', 'recent_value', 'recent_date')
 
-class StockSerializer(serializers.ModelSerializer):
+class StockSerializer(OwnedCustomerSerializer):
     class Meta:
         model = Stock
         fields = ('pk', 'customer', 'cust_number', 'symbol', 'name', 'shares',
